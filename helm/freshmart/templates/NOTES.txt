@@ -1,0 +1,8 @@
+FreshMart has been deployed!
+
+1. Check pod status:
+   kubectl get pods -n {{ .Release.Namespace }}
+
+2. Access services in Minikube:
+   minikube service {{ include "freshmart.fullname" . }}-frontend -n {{ .Release.Namespace }} --url
+   minikube service {{ include "freshmart.fullname" . }}-backend -n {{ .Release.Namespace }} --url

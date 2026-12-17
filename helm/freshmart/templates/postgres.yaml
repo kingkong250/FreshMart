@@ -1,0 +1,80 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ include "freshmart.fullname" . }}-postgres-pvc
+  labels:
+    {{- include "freshmart.labels" . | nindent 4 }}
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: {{ .Values.database.storage }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "freshmart.fullname" . }}-database
+  labels:
+    app: {{ include "freshmart.fullname" . }}-database
+    {{- include "freshmart.labels" . | nindent 4 }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: {{ include "freshmart.fullname" . }}-database
+  strategy:
+    type: Recreate
+  template:
+    metadata:
+      labels:
+        app: {{ include "freshmart.fullname" . }}-database
+    spec:
+      containers:
+        - name: postgres
+          image: {{ .Values.database.image }}
+          ports:
+            - containerPort: {{ .Values.database.port }}
+              name: postgres
+          envFrom:
+            - configMapRef:
+                name: {{ include "freshmart.fullname" . }}-config
+            - secretRef:
+                name: {{ include "freshmart.fullname" . }}-secrets
+          volumeMounts:
+            - name: postgres-storage
+              mountPath: /var/lib/postgresql/data
+            - name: init-sql
+              mountPath: /docker-entrypoint-initdb.d
+              readOnly: true
+          readinessProbe:
+            exec:
+              command: ["sh", "-c", "pg_isready -U $POSTGRES_USER -d $POSTGRES_DB"]
+            initialDelaySeconds: 5
+            periodSeconds: 5
+          livenessProbe:
+            exec:
+              command: ["sh", "-c", "pg_isready -U $POSTGRES_USER -d $POSTGRES_DB"]
+            initialDelaySeconds: 15
+            periodSeconds: 10
+      volumes:
+        - name: postgres-storage
+          persistentVolumeClaim:
+            claimName: {{ include "freshmart.fullname" . }}-postgres-pvc
+        - name: init-sql
+          configMap:
+            name: {{ include "freshmart.fullname" . }}-init-sql
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "freshmart.fullname" . }}-database
+  labels:
+    {{- include "freshmart.labels" . | nindent 4 }}
+spec:
+  selector:
+    app: {{ include "freshmart.fullname" . }}-database
+  ports:
+    - port: {{ .Values.database.port }}
+      targetPort: {{ .Values.database.port }}
+      name: postgres

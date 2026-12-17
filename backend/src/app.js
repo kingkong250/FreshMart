@@ -8,15 +8,31 @@ dotenv.config();
 
 const app = express();
 
-app.use(cors());
+// Hide Express version information
+app.disable("x-powered-by");
+
+// Secure CORS configuration
+const allowedOrigins = (
+  process.env.FRONTEND_URL || "http://localhost:5173"
+)
+  .split(",")
+  .map((origin) => origin.trim())
+  .filter(Boolean);
+
+app.use(cors({
+  origin: allowedOrigins,
+  methods: ["GET", "POST"],
+  allowedHeaders: ["Content-Type"],
+}));
+
 app.use(express.json());
 
-// PostgreSQL connection
+// PostgreSQL connection - no hard-coded password
 const pool = new Pool({
   host: process.env.DB_HOST || "localhost",
   port: process.env.DB_PORT || 5432,
   user: process.env.DB_USER || "freshmart",
-  password: process.env.DB_PASSWORD || "freshmart123",
+  password: process.env.DB_PASSWORD,
   database: process.env.DB_NAME || "freshmart_db",
 });
 
@@ -38,10 +54,11 @@ app.get("/api/health", async (req, res) => {
       database: "Connected",
     });
   } catch (error) {
+    console.error("Database health check failed:", error.message);
+
     res.status(503).json({
       status: "Error",
       database: "Disconnected",
-      message: error.message,
     });
   }
 });
@@ -55,7 +72,8 @@ app.get("/api/products", async (req, res) => {
 
     res.json(result.rows);
   } catch (error) {
-    res.status(500).json({ error: error.message });
+    console.error("Get products failed:", error.message);
+    res.status(500).json({ error: "Unable to retrieve products" });
   }
 });
 
@@ -64,20 +82,32 @@ app.post("/api/products", async (req, res) => {
   try {
     const { name, price, quantity } = req.body;
 
-    if (!name || price === undefined || quantity === undefined) {
+    if (
+      typeof name !== "string" ||
+      price === undefined ||
+      quantity === undefined
+    ) {
       return res.status(400).json({
         error: "Name, price and quantity are required",
       });
     }
 
-    if (
-      typeof price !== "number" ||
-      typeof quantity !== "number" ||
-      price < 0 ||
-      quantity < 0
-    ) {
+    const trimmedName = name.trim();
+    if (!trimmedName || trimmedName.length > 150) {
       return res.status(400).json({
-        error: "Price and quantity must be non-negative numbers",
+        error: "Product name must be between 1 and 150 characters",
+      });
+    }
+
+    if (!Number.isFinite(price) || price < 0) {
+      return res.status(400).json({
+        error: "Price must be a non-negative finite number",
+      });
+    }
+
+    if (!Number.isInteger(quantity) || quantity < 0) {
+      return res.status(400).json({
+        error: "Quantity must be a non-negative integer",
       });
     }
 
@@ -85,12 +115,13 @@ app.post("/api/products", async (req, res) => {
       `INSERT INTO products (name, price, quantity)
        VALUES ($1, $2, $3)
        RETURNING *`,
-      [name, price, quantity]
+      [trimmedName, price, quantity]
     );
 
     res.status(201).json(result.rows[0]);
   } catch (error) {
-    res.status(500).json({ error: error.message });
+    console.error("Create product failed:", error.message);
+    res.status(500).json({ error: "Unable to create product" });
   }
 });
 

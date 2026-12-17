@@ -1,0 +1,48 @@
+database:
+  image: postgres:17-alpine
+  port: 5432
+  name: freshmart_db
+  user: freshmart
+  password: freshmart123
+  storage: 1Gi
+
+backend:
+  replicaCount: 2
+  image:
+    repository: freshmart-backend
+    tag: latest
+    pullPolicy: IfNotPresent
+  service:
+    type: NodePort
+    port: 5000
+    nodePort: 30500
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      cpu: 300m
+      memory: 256Mi
+
+frontend:
+  replicaCount: 2
+  image:
+    repository: freshmart-frontend
+    tag: latest
+    pullPolicy: IfNotPresent
+  service:
+    type: NodePort
+    port: 80
+    nodePort: 30080
+  corsOrigins: "http://localhost:5173,http://localhost:30080"
+  resources:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+    limits:
+      cpu: 200m
+      memory: 128Mi
+
+ingress:
+  enabled: false
+  host: freshmart.local

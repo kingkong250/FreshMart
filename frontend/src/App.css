@@ -232,6 +232,15 @@ th {
   font-size: 13px;
 }
 
+.success {
+  color: #176b3d;
+  background: #eaf6ee;
+  border: 1px solid #b9e2c7;
+  padding: 10px 12px;
+  border-radius: 6px;
+  font-size: 13px;
+}
+
 footer {
   margin-top: 30px;
   color: #89958d;

@@ -67,6 +67,15 @@ describe("FreshMart API Tests", () => {
       expect(response.status).toBe(200);
       expect(response.body).toEqual(products);
     });
+
+    test("should return 500 when retrieving products fails", async () => {
+      __mockQuery.mockRejectedValueOnce(new Error("Query error"));
+
+      const response = await request(app).get("/api/products");
+
+      expect(response.status).toBe(500);
+      expect(response.body.error).toBe("Unable to retrieve products");
+    });
   });
 
   describe("POST /api/products", () => {
@@ -93,7 +102,35 @@ describe("FreshMart API Tests", () => {
       expect(response.status).toBe(400);
     });
 
-    test("should create a product successfully", async () => {
+    test("should reject whitespace-only or oversized product names", async () => {
+      const blankRes = await request(app)
+        .post("/api/products")
+        .send({ name: "   ", price: 100, quantity: 5 });
+
+      expect(blankRes.status).toBe(400);
+
+      const longRes = await request(app)
+        .post("/api/products")
+        .send({ name: "a".repeat(151), price: 100, quantity: 5 });
+
+      expect(longRes.status).toBe(400);
+    });
+
+    test("should reject non-finite prices and non-integer quantities", async () => {
+      const badPriceRes = await request(app)
+        .post("/api/products")
+        .send({ name: "Milk", price: "100", quantity: 5 });
+
+      expect(badPriceRes.status).toBe(400);
+
+      const badQtyRes = await request(app)
+        .post("/api/products")
+        .send({ name: "Milk", price: 100, quantity: 2.5 });
+
+      expect(badQtyRes.status).toBe(400);
+    });
+
+    test("should create a product successfully and trim name", async () => {
       const product = {
         id: 3,
         name: "Rice",
@@ -108,13 +145,28 @@ describe("FreshMart API Tests", () => {
       const response = await request(app)
         .post("/api/products")
         .send({
-          name: "Rice",
+          name: "  Rice  ",
           price: 2500,
           quantity: 30,
         });
 
       expect(response.status).toBe(201);
       expect(response.body).toEqual(product);
+      expect(__mockQuery).toHaveBeenCalledWith(
+        expect.stringContaining("INSERT INTO products"),
+        ["Rice", 2500, 30]
+      );
+    });
+
+    test("should return 500 when creating a product fails", async () => {
+      __mockQuery.mockRejectedValueOnce(new Error("Insert failed"));
+
+      const response = await request(app)
+        .post("/api/products")
+        .send({ name: "Rice", price: 2500, quantity: 30 });
+
+      expect(response.status).toBe(500);
+      expect(response.body.error).toBe("Unable to create product");
     });
   });
 });

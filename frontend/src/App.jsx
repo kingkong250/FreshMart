@@ -2,12 +2,21 @@
 import { useEffect, useState } from "react";
 import "./App.css";
 
-const API_URL = "http://localhost:5000";
+const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
+
+async function fetchProducts() {
+  const response = await fetch(`${API_URL}/api/products`);
+  if (!response.ok) {
+    throw new Error("Could not load products");
+  }
+  return response.json();
+}
 
 function App() {
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [feedback, setFeedback] = useState(null);
 
   const [form, setForm] = useState({
     name: "",
@@ -20,15 +29,9 @@ function App() {
       setLoading(true);
       setError("");
 
-      const response = await fetch(`${API_URL}/api/products`);
-
-      if (!response.ok) {
-        throw new Error("Could not load products");
-      }
-
-      const data = await response.json();
+      const data = await fetchProducts();
       setProducts(data);
-    } catch (err) {
+    } catch {
       setError("Cannot load products. Check that the API and database are running.");
     } finally {
       setLoading(false);
@@ -36,11 +39,34 @@ function App() {
   }
 
   useEffect(() => {
-    loadProducts();
+    let active = true;
+
+    fetchProducts()
+      .then((data) => {
+        if (active) {
+          setProducts(data);
+          setError("");
+        }
+      })
+      .catch(() => {
+        if (active) {
+          setError("Cannot load products. Check that the API and database are running.");
+        }
+      })
+      .finally(() => {
+        if (active) {
+          setLoading(false);
+        }
+      });
+
+    return () => {
+      active = false;
+    };
   }, []);
 
   async function addProduct(e) {
     e.preventDefault();
+    setFeedback(null);
 
     try {
       const response = await fetch(`${API_URL}/api/products`, {
@@ -63,9 +89,9 @@ function App() {
 
       setForm({ name: "", price: "", quantity: "" });
       await loadProducts();
-      alert("Product added successfully!");
+      setFeedback({ type: "success", text: "Product added successfully!" });
     } catch (err) {
-      alert(err.message);
+      setFeedback({ type: "error", text: err.message });
     }
   }
 
@@ -193,6 +219,12 @@ function App() {
 
           <div className="panel" id="inventory">
             <h2>Add New Product</h2>
+
+            {feedback && (
+              <p className={feedback.type === "error" ? "error" : "success"}>
+                {feedback.text}
+              </p>
+            )}
 
             <form onSubmit={addProduct} className="product-form">
               <label>Product Name</label>

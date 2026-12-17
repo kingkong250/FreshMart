@@ -1,0 +1,63 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: freshmart-backend
+  namespace: freshmart
+  labels:
+    app: freshmart-backend
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: freshmart-backend
+  template:
+    metadata:
+      labels:
+        app: freshmart-backend
+    spec:
+      containers:
+        - name: backend
+          image: freshmart-backend:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 5000
+              name: http
+          envFrom:
+            - configMapRef:
+                name: freshmart-config
+            - secretRef:
+                name: freshmart-secrets
+          readinessProbe:
+            httpGet:
+              path: /api/health
+              port: 5000
+            initialDelaySeconds: 5
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /
+              port: 5000
+            initialDelaySeconds: 15
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "128Mi"
+            limits:
+              cpu: "300m"
+              memory: "256Mi"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: freshmart-backend
+  namespace: freshmart
+spec:
+  type: NodePort
+  selector:
+    app: freshmart-backend
+  ports:
+    - port: 5000
+      targetPort: 5000
+      nodePort: 30500
+      name: http
