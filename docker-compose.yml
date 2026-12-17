@@ -40,6 +40,7 @@ services:
       DB_PASSWORD: ${DB_PASSWORD:-freshmart123}
       DB_NAME: ${DB_NAME:-freshmart_db}
       FRONTEND_URL: ${FRONTEND_URL:-http://localhost:5173}
+      AUTH_SECRET: ${AUTH_SECRET:-freshmart_compose_session_secret}
 
     ports:
       - "5000:5000"

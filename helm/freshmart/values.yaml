@@ -6,6 +6,9 @@ database:
   password: freshmart123
   storage: 1Gi
 
+auth:
+  secret: freshmart_helm_session_secret
+
 backend:
   replicaCount: 2
   image:
